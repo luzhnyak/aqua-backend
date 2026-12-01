@@ -21,6 +21,127 @@
     }
   ],
   "paths": {
+    "/auth/mobile/google": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Start mobile Google OAuth with S256 PKCE",
+        "description": "Redirects to Google using a server-generated single-use state (5 minute expiry). Only the configured application auth URI is accepted; default myapp://auth.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{16,256}$"
+            }
+          },
+          {
+            "name": "code_challenge",
+            "in": "query",
+            "required": true,
+            "description": "BASE64URL(SHA256(code_verifier)); S256 only",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          },
+          {
+            "name": "redirect_uri",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "myapp://auth"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Google authorization redirect"
+          },
+          "400": {
+            "description": "Invalid request or redirect URI"
+          }
+        }
+      }
+    },
+    "/auth/mobile/google-redirect": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Google callback for mobile OAuth",
+        "description": "Google Console must allow BASE_URL/auth/mobile/google-redirect. Redirects to myapp://auth?code=<opaque-code>&state=<original-state>; code expires in 60 seconds. Provider cancellation returns error=access_denied; other bound failures return error=authentication_failed, both with original state. Unknown/expired OAuth state returns HTTP 400 without redirect. Tokens never appear in callback URLs.",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Allowlisted app callback with code or error and state"
+          },
+          "400": {
+            "description": "Invalid or expired state"
+          }
+        }
+      }
+    },
+    "/auth/mobile/exchange": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Exchange single-use mobile code and PKCE verifier for tokens",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MobileExchangeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Session tokens (no-store)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MobileExchangeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid verifier, redirect URI, expired or reused code"
+          }
+        }
+      }
+    },
     "/users/register": {
       "post": {
         "tags": ["Users"],
@@ -693,10 +814,53 @@
   },
   "components": {
     "schemas": {
+      "MobileExchangeRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "code_verifier",
+          "redirect_uri"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "code_verifier": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._~-]{43,128}$"
+          },
+          "redirect_uri": {
+            "type": "string",
+            "example": "myapp://auth"
+          }
+        }
+      },
+      "MobileExchangeResponse": {
+        "type": "object",
+        "required": [
+          "token",
+          "refreshToken"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          }
+        }
+      },
       "RegistrationRequest": {
         "type": "object",
         "required": ["email", "password"],
         "properties": {
+          "client": {
+            "type": "string",
+            "enum": ["mobile"],
+            "description": "Optional. mobile selects configured app email deep links; omitted preserves existing web email links."
+          },
           "email": {
             "type": "string",
             "description": "User's email",
@@ -817,6 +981,11 @@
         "type": "object",
         "required": ["email"],
         "properties": {
+          "client": {
+            "type": "string",
+            "enum": ["mobile"],
+            "description": "Optional. mobile selects configured app email deep links; omitted preserves existing web email links."
+          },
           "email": {
             "type": "string",
             "description": "User's email",
@@ -943,6 +1112,11 @@
         "type": "object",
         "required": ["email"],
         "properties": {
+          "client": {
+            "type": "string",
+            "enum": ["mobile"],
+            "description": "Optional. mobile selects configured app email deep links; omitted preserves existing web email links."
+          },
           "email": {
             "type": "string",
             "description": "User's email",

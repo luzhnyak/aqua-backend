@@ -1,6 +1,6 @@
 const { ctrlWrapper } = require("../helpers");
 const { userServices, Email } = require("../db/services");
-const { serverConfig } = require("../configs");
+const { emailLink } = require("../helpers/clientLinks");
 
 require("dotenv").config();
 
@@ -9,7 +9,7 @@ const registerUser = async (req, res) => {
   try {
     await new Email(
       user,
-      `${serverConfig.frontEndUrl}/verify/${user.verificationToken}`,
+      emailLink("verify", user.verificationToken, req.body.client),
       req.body.language
     ).sendHello();
   } catch (error) {
@@ -28,9 +28,9 @@ const verifyEmail = async (req, res) => {
 };
 
 const resendVerifyEmail = async (req, res) => {
-  const { email, language } = req.body;
+  const { email, language, client } = req.body;
 
-  await userServices.resendVerifyEmail(email, language);
+  await userServices.resendVerifyEmail(email, language, client);
 
   res.status(200).json({ message: "Verification email sent" });
 };
@@ -99,7 +99,7 @@ const forgotPassword = async (req, res) => {
   try {
     await new Email(
       user,
-      `${serverConfig.frontEndUrl}/update-password/${user.verificationToken}`,
+      emailLink("update-password", user.verificationToken, req.body.client),
       req.body.language
     ).forgotPass();
   } catch (error) {

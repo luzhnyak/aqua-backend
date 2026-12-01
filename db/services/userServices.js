@@ -1,5 +1,6 @@
 const { v4: uuidv4 } = require("uuid");
-const { serverConfig } = require("../../configs");
+const { randomBytes } = require("crypto");
+const { emailLink } = require("../../helpers/clientLinks");
 const { HttpError } = require("../../helpers");
 const User = require("../models/user");
 const {
@@ -42,7 +43,7 @@ exports.verifyEmail = async (verificationToken) => {
   await user.save();
 };
 
-exports.resendVerifyEmail = async (email, language) => {
+exports.resendVerifyEmail = async (email, language, client) => {
   const user = await User.findOne({ email });
 
   if (!user) throw HttpError(404, "User not found");
@@ -52,7 +53,7 @@ exports.resendVerifyEmail = async (email, language) => {
   try {
     await new Email(
       user,
-      `${serverConfig.frontEndUrl}/verify/${user.verificationToken}`,
+      emailLink("verify", user.verificationToken, client),
       language
     ).sendHello();
   } catch (error) {
@@ -105,7 +106,7 @@ exports.authGoogle = async (userData) => {
       name: userData.name,
       email,
       verify: true,
-      password: "google12345",
+      password: randomBytes(32).toString("hex"),
       avatarURL: userData.picture,
     });
   }
@@ -173,7 +174,7 @@ exports.updateUserWaterRate = async (id, waterRateData) => {
 exports.updateUserData = async (id, userData) => {
   const user = await User.findById(id).select("+password");
 
-  let message = undefined;
+  let message;
 
   if ("password" in userData) {
     const isValidPassword = await user.checkPassword(

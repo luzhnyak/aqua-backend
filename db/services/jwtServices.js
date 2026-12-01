@@ -1,4 +1,5 @@
 const jwt = require("jsonwebtoken");
+const { HttpError } = require("../../helpers");
 const { serverConfig } = require("../../configs");
 
 exports.signToken = (id) =>
@@ -26,7 +27,10 @@ exports.checkToken = (token) => {
 exports.checkRefreshToken = (token) => {
   if (!token) throw HttpError(400, "Refresh token not detected");
 
-  const { id } = jwt.verify(token, serverConfig.refreshJwtTokenSecret);
-  console.log("Check refresh OK");
-  return id;
+  try {
+    const { id } = jwt.verify(token, serverConfig.refreshJwtTokenSecret);
+    return id;
+  } catch (error) {
+    throw HttpError(403, "Token invalid");
+  }
 };

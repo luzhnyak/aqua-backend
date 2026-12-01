@@ -3,6 +3,7 @@ const Joi = require("joi");
 const { regexp } = require("../vars");
 
 exports.userJoiSchema = Joi.object({
+  client: Joi.string().valid("mobile"),
   password: Joi.string()
     .min(8)
     .max(64)
@@ -16,6 +17,7 @@ exports.userJoiSchema = Joi.object({
 });
 
 exports.userEmailSchema = Joi.object({
+  client: Joi.string().valid("mobile"),
   email: Joi.string().pattern(regexp.emailRegexp).required().messages({
     "any.required": "Missing required field email",
     "string.pattern.base": "Email {:[.]} is not valid",
